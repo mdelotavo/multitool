@@ -646,4 +646,9 @@ def bootstrap(silent, verbose, name, directory):
       name,
     )
 
-    console.echo(f"Created project: {root}")
+    console.echo(f"""Created project: {root}
+
+Next steps:
+  cd {name}
+  python -m {name}
+  python3 -m {name}""")
