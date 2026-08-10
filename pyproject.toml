@@ -33,7 +33,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/mdelotavo/multitool"
+Homepage = "https://pypi.org/project/multitool/"
 Repository = "https://github.com/mdelotavo/multitool"
 
 [project.scripts]
