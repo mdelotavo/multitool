@@ -11,7 +11,7 @@ requires-python = ">=3.7"
 license = "MIT"
 
 authors = [
-  { name = "Matthew Delotavo", email = "matthew.t.delotavo@gmail.com" }
+  { name = "Matthew Delotavo" }
 ]
 
 keywords = ["cli", "tooling", "automation"]
