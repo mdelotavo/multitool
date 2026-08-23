@@ -29,7 +29,8 @@ dependencies = [
   "click-aliases>=1.0.1",
   "click-option-group>=0.5.5",
   "GitPython>=3.1.30",
-  "packaging>=26.2"
+  "packaging>=26.2",
+  "requests>=2.32.5"
 ]
 
 [project.urls]
