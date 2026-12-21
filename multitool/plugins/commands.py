@@ -4,7 +4,6 @@ import shutil
 import stat
 import subprocess
 import sys
-import uuid
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from urllib.parse import urlparse
@@ -14,6 +13,7 @@ from click_option_group import MutuallyExclusiveOptionGroup, optgroup
 from packaging.requirements import Requirement
 
 from multitool import (APP, MULTITOOL_PLUGINS_CONFIG_FILE, MULTITOOL_PLUGINS_DIRECTORY, MULTITOOL_PLUGINS_INIT_FILE, console)
+from multitool.plugins.templates import TEMPLATES, create_plugin
 from multitool.silent import common_silent_options
 from multitool.utils import (for_each_file, is_dir, is_file, mkdir, read_file, touch)
 from multitool.verbose import common_verbose_options
@@ -497,29 +497,9 @@ def prune(silent, verbose):
   show_default=True,
   help="Format to use for the Requires field.",
 )
-def new(silent, verbose, name, requires_format):
-    if requires_format == "array":
-        info = """{
-  "Homepage": "",
-  "Requires": [
-    "click>=8.1.3",
-    "click-aliases>=1.0.1",
-    "click-option-group>=0.5.5",
-    "GitPython>=3.1.30"
-  ],
-  "Maintainer": "",
-  "Description-en": ""
-}
-"""
-    elif requires_format == "string":
-        info = """{
-  "Homepage": "",
-  "Requires": "click>=8.1.3 click-aliases>=1.0.1 click-option-group>=0.5.5 GitPython>=3.1.30",
-  "Maintainer": "",
-  "Description-en": ""
-}
-"""
-
+@click.option("--template", type=click.Choice(list(TEMPLATES)), default="default", show_default=True,
+              help="Generate a Click example, a minimal greeting or a JSON API client.")
+def new(silent, verbose, name, requires_format, template="default"):
     init()
 
     if not name.isidentifier():
@@ -532,118 +512,7 @@ def new(silent, verbose, name, requires_format):
         console.echo(f'Plugin "{name}" already exists.')
         sys.exit(1)
 
-    module = f"plugin_{uuid.uuid4().hex}"
-
-    mkdir(root)
-
-    (root / "__init__.py").write_text(f"""plugins = []
-
-from .{module} import {name}
-plugins.append("{name}")
-
-__all__ = plugins
-""")
-
-    (root / f"{module}.py").write_text(
-      f'''import click
-
-
-@click.group()
-def {name}():
-    """Example Click plugin template."""
-    pass
-
-
-@{name}.command()
-@click.argument(
-    "message",
-)
-@click.option(
-    "--count",
-    "-c",
-    type=int,
-    default=1,
-    show_default=True,
-    help="Number of times to print the message.",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["text", "json"]),
-    default="text",
-    show_default=True,
-    help="Output format.",
-)
-@click.option(
-    "--verbose",
-    "-v",
-    count=True,
-    help="Increase verbosity level.",
-)
-@click.option(
-    "--enabled/--disabled",
-    default=True,
-    help="Enable or disable the operation.",
-)
-@click.option(
-    "--tag",
-    "-t",
-    multiple=True,
-    help="Specify multiple tags.",
-)
-@click.option(
-    "--output",
-    "-o",
-    type=click.Path(),
-    help="Optional output file.",
-)
-@click.argument(
-    "input_file",
-    required=False,
-    type=click.File("r"),
-)
-def hello(
-    message,
-    count,
-    output_format,
-    verbose,
-    enabled,
-    tag,
-    output,
-    input_file,
-):
-    """Example command showing common Click arguments and options."""
-
-    result = {{
-        "message": message,
-        "count": count,
-        "format": output_format,
-        "verbose": verbose,
-        "enabled": enabled,
-        "tags": tag,
-        "output": output,
-        "input": input_file.name if input_file else None,
-    }}
-
-    if output_format == "json":
-        import json
-        result = json.dumps(result, indent=2)
-
-    else:
-        result = str(result)
-
-    if output:
-        with open(output, "w") as f:
-            f.write(result)
-    else:
-        click.echo(result)
-'''
-    )
-
-    (root / f"{APP}-info.json").write_text(info)
-
-    touch(root / "README.md")
-    touch(root / "LICENSE")
+    module, example = create_plugin(root, name, template, requires_format)
 
     console.echo(
       f"""\
@@ -653,14 +522,16 @@ Created plugin "{name}" at:
 Generated module:
   {module}.py
 
+Try it:
+  {APP} run {name.replace("_", "-")} {example.split()[0]} --help
+  {APP} run {name.replace("_", "-")} {example}
+
 Next steps:
   • Add commands to:
       {module}.py
 
-  • To use this plugin locally:
-      Copy the plugin directory into another {APP}
-      plugins directory:
-        ~/.{APP}/plugins/
+  • To transfer this plugin, copy the entire "{name}" directory
+    into ~/.{APP}/plugins/ on the destination system.
 
   • To distribute this plugin:
       1. Initialize a Git repository.

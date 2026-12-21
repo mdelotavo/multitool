@@ -16,7 +16,7 @@ def common_verbose_options(func):
     func = click.option(
       '-v',
       '--verbose',
-      show_default='toggle verbose output',
+      help='Trace supported HTTP requests with -v. Use -vv for level 2 messages where provided.',
       count=True,
       callback=verbose_callback,
     )(func)

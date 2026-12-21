@@ -12,10 +12,8 @@ from multitool import APP
 
 
 def configure_root_logger(log_file):
-    touch(log_file)
-    remove_if_large(log_file, size_kb=1000)
     logging.basicConfig(
-      filename=log_file,
+      handlers=[RollingLogHandler(log_file)],
       level=logging.WARNING,
       format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
@@ -44,13 +42,12 @@ def mkdir(path):
 def for_each_file(dir, func, glob="**/*", args=(), kwargs=None):
     if kwargs is None:
         kwargs = {}
-    state = []
-    for file_path in Path(resolve_dir(dir)).resolve().glob(glob):
-        _tuple = (str(file_path), )
-        result = func(*(_tuple + args), **kwargs)
+    results = []
+    for path in Path(resolve_dir(dir)).glob(glob):
+        result = func(str(path), *args, **kwargs)
         if result:
-            state.append(result)
-    return state
+            results.append(result)
+    return results
 
 
 def resolve_dir(target_directory=None):
@@ -131,9 +128,51 @@ def read_file(file, type="text"):
         return json.loads(f.read()) if type == "json" else f.read()
 
 
+def _append_log(file, data, size_kb):
+    limit = max(0, int(size_kb * 1024))
+    with open(file, "r+b") as stream:
+        size = stream.seek(0, os.SEEK_END)
+        if size + len(data) <= limit:
+            stream.write(data)
+            return
+
+        # One extra byte tells us whether the retained suffix starts on a line boundary.
+        if len(data) > limit:
+            tail = data[-limit - 1:]
+        else:
+            stream.seek(size + len(data) - limit - 1)
+            tail = stream.read() + data
+        boundary = tail.find(b"\n", 0, limit)
+        if boundary >= 0:
+            tail = tail[boundary + 1:]
+        else:
+            # A single oversized line: keep its end without splitting a UTF-8 character.
+            tail = tail[1:].lstrip(bytes(range(128, 192)))
+        stream.seek(0)
+        stream.write(tail)
+        stream.truncate()
+
+
 def remove_if_large(file, size_kb=100):
     if os.path.getsize(file) > size_kb * 1024:
-        os.remove(file)
+        _append_log(file, b"", size_kb)
+
+
+class RollingLogHandler(logging.Handler):
+
+    def __init__(self, file, size_kb=1000):
+        super().__init__()
+        self.file = os.path.abspath(file)
+        self.size_kb = size_kb
+        touch(file)
+        remove_if_large(file, size_kb)
+
+    def emit(self, record):
+        try:
+            data = (self.format(record) + "\n").encode("utf-8", errors="backslashreplace")
+            _append_log(self.file, data, self.size_kb)
+        except Exception:
+            self.handleError(record)
 
 
 def show_message(msg):

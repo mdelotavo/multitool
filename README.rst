@@ -34,6 +34,25 @@ Edit the generated source code::
 
     vim ~/.multitool/plugins/test/plugin_*.py
 
+----------------------------
+Troubleshooting API requests
+----------------------------
+
+Check the command's ``--help`` for verbosity support. For example::
+
+    multitool plugins show -v
+
+On commands using multitool's shared verbose option, ``-v`` enables tracing
+for Python HTTP clients that use ``http.client``. For an API error, check the
+request path, response status and headers. A command that makes no HTTP
+requests may print nothing extra. Redact tokens, cookies and request bodies
+before sharing output.
+
+``-vv`` sets level 2. The HTTP trace is the same at both levels. Only
+commands that explicitly emit level 2 messages show more detail. The built-in
+commands currently have no such messages. Plugins can define their own
+flags. The default ``hello`` example simply includes the count in its result.
+
 -----
 Usage
 -----
@@ -76,7 +95,15 @@ Create a new plugin scaffold with::
 
     multitool plugins new PLUGIN_NAME
 
-This creates a local plugin repository under::
+The default example demonstrates Click options and file handling.
+For a smaller command or a JSON API client, choose a template::
+
+    multitool plugins new welcome --template minimal
+    multitool run welcome greet Ada
+    multitool plugins new lookup --template api
+    multitool run lookup fetch https://api.github.com/repos/python/cpython
+
+Each plugin is created under::
 
     ~/.multitool/plugins/PLUGIN_NAME/
 

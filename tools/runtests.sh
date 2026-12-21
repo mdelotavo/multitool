@@ -13,7 +13,7 @@ cd "$PROJECT_ROOT"
 find . -name "*.pyc" -delete
 
 # Run tests with coverage
-coverage run -p --source=tests,apigee -m pytest -s
+coverage run -p --source=tests,multitool -m pytest -s
 
 if [ "$?" -eq 0 ]; then
     coverage combine
