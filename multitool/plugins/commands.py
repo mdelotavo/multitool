@@ -497,8 +497,13 @@ def prune(silent, verbose):
   show_default=True,
   help="Format to use for the Requires field.",
 )
-@click.option("--template", type=click.Choice(list(TEMPLATES)), default="default", show_default=True,
-              help="Generate a Click example, a minimal greeting or a JSON API client.")
+@click.option(
+  "--template",
+  type=click.Choice(list(TEMPLATES)),
+  default="default",
+  show_default=True,
+  help="Generate a Click example, a minimal greeting or a JSON API client."
+)
 def new(silent, verbose, name, requires_format, template="default"):
     init()
 

@@ -68,9 +68,33 @@ Usage
       -h, --help     Show this message and exit.
 
     Commands:
-      bootstrap  Create the directory structure for a new Python package...
+      bootstrap  Create a standalone Python CLI project.
       plugins    Manage plugin repositories.
       run        Run installed plugin commands.
+
+-------------------------
+Create a standalone CLI
+-------------------------
+
+Use ``multitool bootstrap NAME [DIRECTORY]`` to create a Python 3.10+ project
+in a new directory named ``NAME``. Use a package name such as ``my_tool``.
+The default project includes greeting commands, REST examples and helpers
+for requests, files and console output::
+
+    multitool bootstrap my_tool
+    cd my_tool
+    python -m pip install -e .
+    python -m my_tool hello
+
+For a smaller project, select a template. These examples create separate
+projects under ``projects/``::
+
+    multitool bootstrap welcome projects --template minimal
+    multitool bootstrap lookup projects --template api
+
+The minimal template uses only Click and provides ``greet Ada``. The API
+template adds Requests and provides ``api-get``, ``api-post`` and
+``rest-examples``. Each project includes a README with its own run commands.
 
 ----------------
 Managing plugins
