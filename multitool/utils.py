@@ -98,18 +98,10 @@ Conflicting plugin:
 
 Plugin command names must be unique across all installed repositories.
 
-To resolve this:
-  1. Delete one of the conflicting plugin repositories.
-  2. If the repository was installed from a remote source, remove or comment
-     out its entry in ~/.{APP}/plugins/config (or run
-     `{APP} plugins configure`) before running
-     `{APP} plugins update` again, otherwise it will be reinstalled.
-  3. Run the command again.
-  4. If another duplicate plugin error appears, repeat these steps until no
-     duplicate plugin command errors remain.
+To delete the conflicting directory and its configured source, run:
+  {APP} plugins delete -- "{Path(init_file).parent.name}"
 
-Suggested command:
-  rm -rf {Path(init_file).parent}
+Review the directory before confirming. All files in it will be deleted.
 """.strip()
                 )
 

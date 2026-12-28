@@ -319,23 +319,50 @@ You can also display a plugin's declared dependencies at any time::
 
     multitool plugins show --name PLUGIN_NAME --show-dependencies-only
 
+^^^^^^^^^^^^^^^^^^^
+Deleting one plugin
+^^^^^^^^^^^^^^^^^^^
+
+Delete a locally created or copied plugin by its directory name::
+
+    multitool plugins delete demo
+
+For a configured plugin, use its source key::
+
+    multitool plugins delete multitool-plugins
+
+Or use its URL::
+
+    multitool plugins delete https://github.com/mdelotavo/multitool-plugins.git
+
+Review the prompt before confirming. This permanently deletes the entire
+selected directory, including local edits and any other commands it contains.
+It also removes the matching source so updates will not reinstall it.
+Other directories are left alone. Use ``--yes`` to skip confirmation.
+
 ^^^^^^^
 Pruning
 ^^^^^^^
 
-To uninstall a plugin repository, first remove it from the configured sources::
+To keep the files and remove only the source, use::
 
     multitool plugins remove multitool-plugins
 
-Then remove any local repositories that are no longer configured::
+To delete **all** unconfigured Git plugin repositories, run::
 
     multitool plugins prune
 
-Alternatively, running::
+Review the listed directories before confirming. Pruning permanently deletes
+all their files, including uncommitted changes. Press Enter to cancel.
+Local plugins without Git metadata are skipped.
 
-    multitool plugins configure -a
+To skip confirmation in a script, run::
 
-automatically prunes repositories removed from the configuration.
+    multitool plugins prune --yes
+
+``multitool plugins configure -a`` also prompts before pruning. Add ``--yes``
+to skip that prompt. Cancelling pruning leaves edits and newly installed
+repositories in place.
 
 ^^^^^^^
 Showing

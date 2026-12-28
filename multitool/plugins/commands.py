@@ -47,6 +47,7 @@ def read_config(section="sources"):
 
 def write_config(data, section="sources"):
     cfg = configparser.ConfigParser(allow_no_value=True)
+    cfg.read(MULTITOOL_PLUGINS_CONFIG_FILE)
     cfg[section] = data
 
     with open(MULTITOOL_PLUGINS_CONFIG_FILE, "w") as f:
@@ -268,38 +269,45 @@ def _chmod(func, p, _):
     func(p)
 
 
-def prune_repos():
+def delete_directory(path):
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_chmod)
+    else:
+        shutil.rmtree(path, onerror=_chmod)
+
+
+def prune_repos(yes=False):
     sources = read_config()
+    targets = []
+    root = Path(MULTITOOL_PLUGINS_DIRECTORY).resolve()
+    for folder in sorted(root.glob("[!.][!__]*")):
+        if folder.name in sources or not folder.is_dir() or folder.is_symlink():
+            continue
+        if folder.resolve() != folder:
+            continue
+        if not (folder / ".git").exists():
+            console.echo(f"Skipping {folder.name}: local plugin directory without Git metadata.")
+            console.echo(f"Use `{APP} plugins delete {folder.name}` to delete it.")
+            continue
+        targets.append(folder)
 
-    def fn(p):
-        if not is_dir(p):
-            return
+    if not targets:
+        console.echo("Nothing to prune.")
+        return
 
-        name = Path(p).stem
+    if not yes:
+        click.echo("Pruning will permanently delete these unconfigured Git repositories:")
+        for folder in targets:
+            click.echo(f"  {folder}")
+        click.confirm("All files, including uncommitted changes, will be lost. Continue?", abort=True)
 
-        if name in sources:
-            return
-
-        repo = Path(p) / ".git"
-
-        if not repo.exists():
-            console.echo(f"Skipping {name}: local plugin directory without Git metadata.")
-            console.echo("Remove it manually if it is no longer required.")
-            return
-
-        console.echo(f"Removing {name}... ", end="", flush=True)
-
+    for folder in targets:
+        console.echo(f"Removing {folder.name}... ", end="", flush=True)
         try:
-            try:
-                shutil.rmtree(p, onexc=_chmod)
-            except TypeError:
-                shutil.rmtree(p, onerror=_chmod)
-
+            delete_directory(folder)
             console.echo("Done")
         except Exception as e:
             console.echo(e)
-
-    for_each_file(MULTITOOL_PLUGINS_DIRECTORY, fn, glob="[!.][!__]*")
 
 
 def plugin_info(name):
@@ -325,7 +333,8 @@ def plugins():
 @common_silent_options
 @common_verbose_options
 @click.option("-a/-A", "--apply-changes/--no-apply-changes", default=False)
-def configure(silent, verbose, apply_changes):
+@click.option("-y", "--yes", is_flag=True, help="Skip the prune confirmation when applying changes.")
+def configure(silent, verbose, apply_changes, yes):
     require_git()
     init()
 
@@ -333,7 +342,7 @@ def configure(silent, verbose, apply_changes):
 
     if apply_changes:
         clone()
-        prune_repos()
+        prune_repos(yes=yes)
     else:
         console.echo(f"\nRun `{APP} plugins update` to apply changes.\n")
 
@@ -369,36 +378,79 @@ def add(silent, verbose, url, key):
     write_config(sources)
 
     console.echo(f'Added "{key}" -> {url}')
+    console.echo(f"Run `{APP} plugins update` to apply changes.")
 
 
-@plugins.command(help="Remove a plugin source.")
+def source_key(sources, source):
+    if source in sources:
+        return source
+    normalized = normalize_git_url(source)
+    matches = [key for key, url in sources.items() if url and normalize_git_url(url) == normalized]
+    if len(matches) > 1:
+        raise click.ClickException("Multiple sources match this URL. Specify a source key.")
+    return matches[0] if matches else None
+
+
+@plugins.command(help="Remove a plugin source without deleting its files.")
 @common_silent_options
 @common_verbose_options
 @click.argument("source")
 def remove(silent, verbose, source):
     init()
-
     sources = read_config()
+    key = source_key(sources, source)
+    if key is None:
+        console.echo(f'Plugin source "{source}" not found.')
+        sys.exit(1)
 
-    if source in sources:
-        del sources[source]
-        write_config(sources)
+    del sources[key]
+    write_config(sources)
+    console.echo(f'Removed "{key}".')
+    console.echo(f"Run `{APP} plugins prune` to review all unconfigured Git plugin repositories before deleting them.")
 
-        console.echo(f'Removed "{source}".')
-        return
 
-    normalized = normalize_git_url(source)
+@plugins.command()
+@common_silent_options
+@common_verbose_options
+@click.argument("target", metavar="NAME_OR_SOURCE")
+@click.option("-y", "--yes", is_flag=True, help="Skip the deletion confirmation.")
+def delete(silent, verbose, target, yes):
+    """Delete one plugin directory and its source by directory name, source key or URL."""
+    sources = read_config()
+    key = source_key(sources, target)
+    name = key if key is not None else target
+    root = Path(MULTITOOL_PLUGINS_DIRECTORY).resolve()
+    if not name or name in (".", "..", "__pycache__") or any(c in name for c in "/\\:"):
+        raise click.ClickException("Expected a plugin directory name or a configured source.")
 
-    for key, url in list(sources.items()):
-        if normalize_git_url(url) == normalized:
+    folder = root / name
+    if folder.is_symlink() or folder.resolve() != folder:
+        raise click.ClickException(f"Refusing to delete a linked directory: {folder}")
+
+    installed = folder.exists()
+    actions = []
+    if installed:
+        markers = ("__init__.py", f"{APP}-info.json", ".git")
+        if not folder.is_dir() or not any((folder / marker).exists() for marker in markers):
+            raise click.ClickException(f"Unrecognized plugin directory: {folder}")
+        actions.append(f"Delete directory and all contents: {folder}")
+    if key is not None:
+        actions.append(f"Remove configured source: {key}")
+    if not actions:
+        raise click.ClickException(f'Plugin "{target}" not found.')
+    if not yes:
+        click.confirm("\n".join(actions) + "\nContinue?", abort=True)
+
+    try:
+        if installed:
+            delete_directory(folder)
+            console.echo(f"Deleted {folder}.")
+        if key is not None:
             del sources[key]
             write_config(sources)
-
-            console.echo(f'Removed "{key}".')
-            return
-
-    console.echo(f'Plugin source "{source}" not found.')
-    sys.exit(1)
+            console.echo(f'Removed source "{key}".')
+    except OSError as error:
+        raise click.ClickException(str(error)) from error
 
 
 @plugins.command(help="Install, update, and synchronize plugins with the configured sources.")
@@ -478,12 +530,13 @@ def show(silent, verbose, name, show_commit_only, show_dependencies_only):
         console.echo(f"{k}: {v}")
 
 
-@plugins.command(help="Remove unmanaged plugin repositories.")
+@plugins.command(help="Review and permanently delete unconfigured Git plugin repositories.")
 @common_silent_options
 @common_verbose_options
-def prune(silent, verbose):
+@click.option("-y", "--yes", is_flag=True, help="Skip the prune confirmation.")
+def prune(silent, verbose, yes):
     require_git()
-    prune_repos()
+    prune_repos(yes=yes)
 
 
 @plugins.command(help="Create a new plugin project.")

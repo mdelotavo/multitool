@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # __main__.py
 
+import sys
+
 import click
 
 from multitool import APP, MULTITOOL_LOG_FILE, MULTITOOL_PLUGINS_DIRECTORY, description
@@ -30,12 +32,14 @@ def main():
 
     run_commands = {}
 
-    for_each_file(
-      MULTITOOL_PLUGINS_DIRECTORY,
-      load_plugins,
-      args=(run_commands, ),
-      glob="[!.][!__]*/__init__.py",
-    )
+    # Allow deleting a broken or conflicting plugin without importing its code.
+    if sys.argv[1:3] != ["plugins", "delete"]:
+        for_each_file(
+          MULTITOOL_PLUGINS_DIRECTORY,
+          load_plugins,
+          args=(run_commands, ),
+          glob="[!.][!__]*/__init__.py",
+        )
 
     for command in run_commands.values():
         run.add_command(command)
