@@ -110,8 +110,35 @@ def fetch(url):
         raise click.ClickException(str(error)) from error
 '''
 
+MODERN = '''@plugin.command()
+@click.argument("document")
+@click.argument("key")
+def lookup(document: str, key: str) -> None:
+    """Read a key from a JSON object (Python 3.15+)."""
+    import json
+    import sys
+
+    if sys.version_info < (3, 15):
+        raise click.ClickException("This plugin requires Python 3.15 or newer.")
+
+    try:
+        data = json.loads(document)
+    except json.JSONDecodeError as error:
+        raise click.BadParameter(error.msg, param_hint="DOCUMENT") from error
+    if not isinstance(data, dict):
+        raise click.BadParameter("Expected a JSON object.", param_hint="DOCUMENT")
+
+    # A JSON null is a valid value, distinct from an absent key.
+    missing = sentinel("missing")
+    value = data.get(key, missing)
+    if value is missing:
+        raise click.ClickException(f"Key {key!r} not found.")
+    click.echo(json.dumps(value))
+'''
+
 TEMPLATES = {
   "default": (DEFAULT, 'hello "Hello, World!" --format json', []),
+  "modern": (MODERN, """lookup '{"enabled":false}' enabled""", []),
   "minimal": (MINIMAL, "greet Ada", []),
   "api": (API, "fetch https://api.github.com/repos/python/cpython", ["requests>=2.32.5"]),
 }
@@ -128,6 +155,8 @@ def create_plugin(root, name, template, requires_format):
       "Maintainer": "",
       "Description-en": "",
     }
+    if template == "modern":
+        info["Requires-Python"] = ">=3.15"
     source = f'''import click
 
 
@@ -147,6 +176,9 @@ from .{module} import plugin as {name}
     (root / "__init__.py").write_text(init, encoding="utf-8")
     (root / f"{module}.py").write_text(source, encoding="utf-8")
     (root / f"{APP}-info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
-    (root / "README.md").touch()
+    readme = ""
+    if template == "modern":
+        readme = f"# {name}\n\nRequires Python 3.15 or newer.\n\n    {APP} run {name.replace('_', '-')} {example}\n"
+    (root / "README.md").write_text(readme, encoding="utf-8")
     (root / "LICENSE").touch()
     return module, example

@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import unittest
@@ -78,8 +79,9 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(list(self.root.iterdir()), [config])
 
     def test_default_directory_and_silent(self):
-        with self.runner.isolated_filesystem():
-            result = self.runner.invoke(bootstrap, ["demo", "--silent"])
-            self.assertEqual(result.exit_code, 0, result.exception)
-            self.assertEqual(result.output, "")
-            self.assertTrue(Path("demo/demo/__main__.py").is_file())
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.parent.parent)
+        result = self.runner.invoke(bootstrap, ["demo", "--silent"])
+        self.assertEqual(result.exit_code, 0, result.exception)
+        self.assertEqual(result.output, "")
+        self.assertTrue(Path("demo/demo/__main__.py").is_file())

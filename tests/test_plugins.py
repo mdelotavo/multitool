@@ -1,4 +1,5 @@
 import json
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -76,7 +77,10 @@ class PluginTests(unittest.TestCase):
         import click
 
         get.return_value.json.return_value = {}
-        for template in ("default", "minimal", "api"):
+        templates = ["default", "minimal", "api"]
+        if sys.version_info >= (3, 15):
+            templates.append("modern")
+        for template in templates:
             name = "test_" + template
             result = self.create(name, "--template", template)
             examples = [line.strip() for line in result.output.splitlines() if line.strip().startswith("multitool run ")]
@@ -90,3 +94,35 @@ class PluginTests(unittest.TestCase):
                 self.assertEqual(args[0], name.replace("_", "-"))
                 invoked = self.runner.invoke(run, args)
                 self.assertEqual(invoked.exit_code, 0, invoked.output)
+
+    def test_modern_lookup(self):
+        result = self.create("settings", "--template", "modern")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Python 3.15", result.output)
+        folder = self.root / "settings"
+        info = json.loads((folder / "multitool-info.json").read_text())
+        self.assertEqual(info["Requires-Python"], ">=3.15")
+        self.assertIn("Python 3.15", (folder / "README.md").read_text())
+        plugins = {}
+        load_plugins(folder / "__init__.py", plugins)
+        command = plugins["settings"]
+
+        def lookup(document):
+            return self.runner.invoke(command, ["lookup", document, "key"])
+
+        if sys.version_info < (3, 15):
+            result = lookup("{}")
+            self.assertEqual(result.exit_code, 1)
+            self.assertIn("requires Python 3.15", result.output)
+            return
+
+        for value in ("null", "false", "0", '"hello"'):
+            with self.subTest(value=value):
+                result = lookup('{"key":' + value + '}')
+                self.assertEqual(result.exit_code, 0, result.exception)
+                self.assertEqual(result.output.strip(), value)
+        self.assertIn("Key 'key' not found", lookup("{}").output)
+        for document in ("[]", "{"):
+            result = lookup(document)
+            self.assertEqual(result.exit_code, 2)
+            self.assertIn("DOCUMENT", result.output)

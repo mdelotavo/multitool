@@ -502,7 +502,7 @@ def prune(silent, verbose):
   type=click.Choice(list(TEMPLATES)),
   default="default",
   show_default=True,
-  help="Generate a Click example, a minimal greeting or a JSON API client."
+  help="Choose a plugin template. Modern provides JSON lookup and requires Python 3.15+."
 )
 def new(silent, verbose, name, requires_format, template="default"):
     init()
@@ -518,6 +518,8 @@ def new(silent, verbose, name, requires_format, template="default"):
         sys.exit(1)
 
     module, example = create_plugin(root, name, template, requires_format)
+    if template == "modern":
+        console.echo("The modern plugin requires Python 3.15 or newer.")
 
     console.echo(
       f"""\

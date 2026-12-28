@@ -3,6 +3,9 @@ multitool
 
 Create and run plugin-based command-line tools.
 
+Requires Python 3.10 or newer. The CLI already uses Python 3.10 features
+such as slotted dataclasses. Older releases incorrectly advertised Python 3.7.
+
 ----------
 Quickstart
 ----------
@@ -126,6 +129,16 @@ For a smaller command or a JSON API client, choose a template::
     multitool run welcome greet Ada
     multitool plugins new lookup --template api
     multitool run lookup fetch https://api.github.com/repos/python/cpython
+
+The ``modern`` template requires Python 3.15 or newer to run. Its
+``lookup`` command uses the built-in ``sentinel()`` to distinguish a missing
+key from a valid JSON value such as ``null`` or ``false``::
+
+    multitool plugins new settings --template modern
+    multitool run settings lookup '{"enabled":false}' enabled
+
+You can generate the plugin on older supported versions. The default,
+minimal and API templates still run on Python 3.10 and newer.
 
 Each plugin is created under::
 
@@ -332,3 +345,15 @@ It contains installation, dependency, and Git-related errors.
 .. _`click`: https://click.palletsprojects.com/
 .. _`multitool-plugins`: https://github.com/mdelotavo/multitool-plugins
 .. _`public plugins repository`: https://github.com/mdelotavo/multitool-plugins
+
+-------------
+Running tests
+-------------
+
+CI tests Python 3.10 through 3.15. From the repository root in a virtual
+environment, run::
+
+    python -m pip install -r requirements.txt
+    python -m pytest
+
+For a coverage report, run ``bash tools/runtests.sh``.
