@@ -123,9 +123,10 @@ class PluginTests(unittest.TestCase):
             name = "test_" + template
             result = self.create(name, "--template", template)
             examples = [line.strip() for line in result.output.splitlines() if line.strip().startswith("multitool run ")]
-            self.assertEqual(len(examples), 2)
+            self.assertTrue(examples[0].endswith(" --help"))
             plugins = {}
             load_plugins(self.root / name / "__init__.py", plugins)
+            self.assertCountEqual([shlex.split(line)[3] for line in examples[1:]], plugins[name].commands)
             run = click.Group("run")
             run.add_command(plugins[name])
             for example in examples:
@@ -171,6 +172,9 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(result.exit_code, 0, result.output)
         folder = self.root / "my_tools"
         guide = (folder / "README.md").read_text(encoding="utf-8")
+        for line in guide.splitlines():
+            if line.startswith("multitool run my-tools "):
+                self.assertIn("  " + line, result.output.splitlines())
         for minor in range(6, 16):
             self.assertIn(f"Python 3.{minor}", guide)
         plugins = {}

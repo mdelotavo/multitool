@@ -142,16 +142,16 @@ def modern_guide(name):
 
 
 TEMPLATES = {
-  "default": (DEFAULT, 'hello "Hello, World!" --format json', []),
-  "modern": (None, MODERN_EXAMPLES[-1][2], []),
-  "minimal": (MINIMAL, "greet Ada", []),
-  "api": (API, "fetch https://api.github.com/repos/python/cpython", ["requests>=2.32.5"]),
+  "default": (DEFAULT, ['hello "Hello, World!" --format json'], []),
+  "modern": (None, [example for _, _, example in MODERN_EXAMPLES], []),
+  "minimal": (MINIMAL, ["greet Ada"], []),
+  "api": (API, ["fetch https://api.github.com/repos/python/cpython"], ["requests>=2.32.5"]),
 }
 
 
 def create_plugin(root, name, template, requires_format):
     module = f"plugin_{uuid.uuid4().hex}"
-    commands, example, extra_requirements = TEMPLATES[template]
+    commands, examples, extra_requirements = TEMPLATES[template]
     requirements = ["click>=8.1.3", "click-aliases>=1.0.1", "click-option-group>=0.5.5", "GitPython>=3.1.30"]
     requirements.extend(extra_requirements)
     info = {
@@ -203,4 +203,4 @@ from .{module} import plugin as {name}
     readme = modern_guide(name) if template == "modern" else ""
     (root / "README.md").write_text(readme, encoding="utf-8")
     (root / "LICENSE").touch()
-    return module, example
+    return module, examples

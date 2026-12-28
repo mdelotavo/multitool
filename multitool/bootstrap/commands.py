@@ -1,6 +1,7 @@
 import keyword
 import shlex
 from pathlib import Path
+from textwrap import indent
 
 import click
 
@@ -31,7 +32,7 @@ def bootstrap(silent, verbose, name, directory, template="default"):
 
     root = directory / name
     try:
-        example = create_project(root, name, template)
+        examples = create_project(root, name, template)
     except FileExistsError as exc:
         raise click.ClickException(f"Project already exists: {root}") from exc
     except OSError as exc:
@@ -44,7 +45,7 @@ Try it:
   cd {shlex.quote(str(root))}
   python -m pip install -e .
   python -m {name} --help
-  {example}
+{indent(examples, "  ")}
 
 Add commands in {name}/submodule/commands.py"""
     )

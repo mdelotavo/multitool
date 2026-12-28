@@ -561,16 +561,17 @@ def get_json(
         ) from exc
 '''
 
+API_EXAMPLES = ("api-get", "api-post", "rest-examples")
 TEMPLATES = {
-  "default": "hello",
-  "minimal": "greet Ada",
-  "api": "api-get",
+  "default": ("hello", "greet Ada", *API_EXAMPLES),
+  "minimal": ("greet Ada",),
+  "api": API_EXAMPLES,
 }
 
 
 def create_project(root, name, template):
-    """Create a new package and return its example command."""
-    example = f"python -m {name} {TEMPLATES[template]}"
+    """Create a new package and return the commands shown in its README."""
+    examples = "\n".join(f"python -m {name} {example}" for example in TEMPLATES[template])
     files = {
       "__init__.py": INIT,
       "__main__.py": MAIN,
@@ -599,7 +600,7 @@ Install and run with Python 3.10 or later.
 ```sh
 python -m pip install -e .
 python -m {name} --help
-{example}
+{examples}
 ```
 """
 
@@ -610,4 +611,4 @@ python -m {name} --help
         path = root / name / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source.replace("{app}", name), encoding="utf-8")
-    return example
+    return examples

@@ -570,7 +570,9 @@ def new(silent, verbose, name, requires_format, template="default"):
         console.echo(f'Plugin "{name}" already exists.')
         sys.exit(1)
 
-    module, example = create_plugin(root, name, template, requires_format)
+    module, examples = create_plugin(root, name, template, requires_format)
+    prefix = f"{APP} run {name.replace('_', '-')}"
+    try_it = "\n".join(f"  {prefix} {example}" for example in examples)
     if template == "modern":
         console.echo("The modern plugin requires Python 3.15 or newer. See README.md for all examples.")
 
@@ -583,8 +585,8 @@ Generated module:
   {module}.py
 
 Try it:
-  {APP} run {name.replace("_", "-")} {example.split()[0]} --help
-  {APP} run {name.replace("_", "-")} {example}
+  {prefix} --help
+{try_it}
 
 Next steps:
   • Add commands to:

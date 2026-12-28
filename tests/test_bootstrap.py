@@ -23,7 +23,7 @@ class BootstrapTests(unittest.TestCase):
         return self.runner.invoke(bootstrap, ["demo_tool", str(self.parent), *options])
 
     def run_project(self, *args):
-        result = subprocess.run([sys.executable, "-m", "demo_tool", *args], cwd=self.root, capture_output=True, text=True)
+        result = subprocess.run([sys.executable, "-m", self.root.name, *args], cwd=self.root, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
@@ -61,6 +61,21 @@ class BootstrapTests(unittest.TestCase):
         self.assertIn("--insecure", self.run_project("api-get", "--help"))
         self.assertNotIn("greet", self.run_project("rest-examples"))
         self.assertNotIn("hello", self.run_project("--help"))
+
+    def test_try_it_lists_every_generated_command(self):
+        for template in ("default", "minimal", "api"):
+            with self.subTest(template=template):
+                name = "demo_" + template
+                result = self.runner.invoke(bootstrap, [name, str(self.parent), "--template", template])
+                self.assertEqual(result.exit_code, 0, result.exception)
+                self.root = self.parent / name
+                help_text = self.run_project("--help").split("Commands:", 1)[1]
+                commands = [line.split()[0] for line in help_text.splitlines() if line.strip()]
+                prefix = f"python -m {name} "
+                for text in (result.output.split("Try it:", 1)[1], (self.root / "README.md").read_text()):
+                    examples = [line.strip()[len(prefix):] for line in text.splitlines() if line.strip().startswith(prefix)]
+                    self.assertEqual(examples[0], "--help")
+                    self.assertCountEqual([example.split()[0] for example in examples[1:]], commands)
 
     def test_invalid_inputs_create_nothing(self):
         for name in ("bad-name", "../outside", "class", "123", "click", "requests"):
