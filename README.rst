@@ -10,11 +10,20 @@ such as slotted dataclasses. Older releases incorrectly advertised Python 3.7.
 Quickstart
 ----------
 
-This section shows how to start prototyping plugins on your local machine.
-See the sections below to learn how to distribute your commands as remote
-plugins that can be installed and updated from Git repositories.
+Create a local plugin with ``multitool plugins new NAME``. Choose a starting
+point with ``--template``:
 
-Create a new local plugin::
+- ``default`` shows how to use Click options and read and write files.
+- ``minimal`` gives you a single ``greet`` command to build on.
+- ``api`` provides a ``fetch`` command for retrieving JSON from a URL.
+- ``modern`` includes 15 offline Python examples and requires Python 3.15+ to run.
+
+For example, start small with ``minimal``::
+
+    multitool plugins new demo --template minimal
+    multitool run demo greet Ada
+
+Omit ``--template`` to use the default template::
 
     multitool plugins new test
 
@@ -36,25 +45,6 @@ Run the example command::
 Edit the generated source code::
 
     vim ~/.multitool/plugins/test/plugin_*.py
-
-----------------------------
-Troubleshooting API requests
-----------------------------
-
-Check the command's ``--help`` for verbosity support. For example::
-
-    multitool plugins show -v
-
-On commands using multitool's shared verbose option, ``-v`` enables tracing
-for Python HTTP clients that use ``http.client``. For an API error, check the
-request path, response status and headers. A command that makes no HTTP
-requests may print nothing extra. Redact tokens, cookies and request bodies
-before sharing output.
-
-``-vv`` sets level 2. The HTTP trace is the same at both levels. Only
-commands that explicitly emit level 2 messages show more detail. The built-in
-commands currently have no such messages. Plugins can define their own
-flags. The default ``hello`` example simply includes the count in its result.
 
 -----
 Usage
@@ -387,6 +377,25 @@ If a plugin fails to install or load, check the log file::
 
 It contains installation, dependency, and Git-related errors.
 
+
+----------------------------
+Troubleshooting API requests
+----------------------------
+
+Check the command's ``--help`` for verbosity support. For example::
+
+    multitool plugins show -v
+
+On commands using multitool's shared verbose option, ``-v`` enables tracing
+for Python HTTP clients that use ``http.client``. For an API error, check the
+request path, response status and headers. A command that makes no HTTP
+requests may print nothing extra. Redact tokens, cookies and request bodies
+before sharing output.
+
+``-vv`` sets level 2. The HTTP trace is the same at both levels. Only
+commands that explicitly emit level 2 messages show more detail. The built-in
+commands currently have no such messages. Plugins can define their own
+flags. The default ``hello`` example simply includes the count in its result.
 
 .. _`click`: https://click.palletsprojects.com/
 .. _`multitool-plugins`: https://github.com/mdelotavo/multitool-plugins
