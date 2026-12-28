@@ -595,21 +595,27 @@ Next steps:
   • To transfer this plugin, copy the entire "{name}" directory
     into ~/.{APP}/plugins/ on the destination system.
 
-  • To distribute this plugin:
-      1. Initialize a Git repository.
-      2. Commit and push it to a remote source
-         (GitHub, GitLab, or another Git server).
-      3. Add the repository URL to your plugin config:
-           {APP} plugins configure
+  • To distribute this plugin, initialize a Git repository in "{name}",
+    commit your changes and push to a Git server.
 
-         Example:
+Install on another system:
+  Replace YOUR_USER with your GitHub username or use your own HTTPS or SSH URL.
+    {APP} plugins add https://github.com/YOUR_USER/{name}.git
+    {APP} plugins update
 
-           [sources]
-           {name} = https://github.com/<user>/{name}.git
+Removal options (choose one):
+  Delete the plugin directory and its configured source:
+    {APP} plugins delete {name.lower()}
 
-         HTTPS and SSH Git URLs are supported.
+  Remove only the source and keep the local files:
+    {APP} plugins remove {name.lower()}
 
-      4. Install or update plugins:
-           {APP} plugins update
+Manual configuration:
+  To edit sources directly instead of using add or remove, run:
+    {APP} plugins configure
+
+  Example entry:
+    [sources]
+    {name.lower()} = https://github.com/YOUR_USER/{name}.git
 """
     )

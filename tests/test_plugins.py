@@ -41,6 +41,18 @@ class PluginTests(unittest.TestCase):
             result = self.runner.invoke(plugins[form], ["hello", "Hi", "--format", "json", "-vv"])
             self.assertEqual(json.loads(result.output)["verbose"], 2)
 
+    def test_new_shows_source_commands_before_manual_configuration(self):
+        result = self.create("my_tool")
+        self.assertEqual(result.exit_code, 0, result.output)
+        examples = [line.strip() for line in result.output.splitlines() if line.strip().startswith("multitool plugins ")]
+        self.assertEqual(examples, [
+            "multitool plugins add https://github.com/YOUR_USER/my_tool.git",
+            "multitool plugins update",
+            "multitool plugins delete my_tool",
+            "multitool plugins remove my_tool",
+            "multitool plugins configure",
+        ])
+
     def test_reject_invalid_or_existing_names(self):
         self.assertEqual(self.create("bad-name").exit_code, 1)
         self.assertEqual(self.create("sample").exit_code, 0)
