@@ -1,7 +1,7 @@
 multitool
 =========
 
-Create and run plugin-based command-line tools.
+Quickly prototype, distribute, and manage custom Python tools through a unified command-line interface.
 
 Requires Python 3.10 or newer. The CLI already uses Python 3.10 features
 such as slotted dataclasses. Older releases incorrectly advertised Python 3.7.
@@ -64,7 +64,8 @@ Usage
 
     Usage: multitool [OPTIONS] COMMAND [ARGS]...
 
-      Create and run plugin-based command-line tools.
+      Quickly prototype, distribute, and manage custom Python tools through a
+      unified command-line interface.
 
     Options:
       -V, --version  Show the version and exit.

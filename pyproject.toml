@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "multitool"
 version = "0.13.0"
-description = "Create and run plugin-based command-line tools."
+description = "Quickly prototype, distribute, and manage custom Python tools through a unified command-line interface."
 readme = { file = "README.rst", content-type = "text/x-rst" }
 requires-python = ">=3.10"
 license = "MIT"

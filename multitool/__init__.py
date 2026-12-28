@@ -1,7 +1,7 @@
 APP = "multitool"
 __version__ = "0.13.0"
-description = "Create and run plugin-based command-line tools."
-long_description = ("Create and run plugin-based command-line tools by dynamically loading Click commands from local or Git-managed plugin repositories.")
+description = "Quickly prototype, distribute, and manage custom Python tools through a unified command-line interface."
+long_description = description + " Load Click commands from local or Git-managed plugin repositories."
 
 import builtins
 from pathlib import Path
