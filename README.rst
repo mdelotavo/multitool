@@ -1,6 +1,8 @@
 multitool
 =========
 
+|PyPI| |Tests| |Downloads| |License|
+
 Quickly prototype, distribute, and manage custom Python tools through a unified command-line interface.
 
 Requires Python 3.10 or newer. The CLI already uses Python 3.10 features
@@ -396,6 +398,18 @@ before sharing output.
 commands that explicitly emit level 2 messages show more detail. The built-in
 commands currently have no such messages. Plugins can define their own
 flags. The default ``hello`` example simply includes the count in its result.
+
+.. |PyPI| image:: https://img.shields.io/pypi/v/multitool
+   :target: https://pypi.org/project/multitool/
+
+.. |Tests| image:: https://github.com/mdelotavo/multitool/actions/workflows/tests.yml/badge.svg
+   :target: https://github.com/mdelotavo/multitool/actions/workflows/tests.yml
+
+.. |Downloads| image:: https://pepy.tech/badge/multitool
+   :target: https://pepy.tech/project/multitool
+
+.. |License| image:: https://img.shields.io/pypi/l/multitool
+   :target: https://opensource.org/licenses/MIT
 
 .. _`click`: https://click.palletsprojects.com/
 .. _`multitool-plugins`: https://github.com/mdelotavo/multitool-plugins

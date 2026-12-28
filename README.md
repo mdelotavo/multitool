@@ -1,5 +1,7 @@
 # multitool
 
+[![PyPI](https://img.shields.io/pypi/v/multitool)](https://pypi.org/project/multitool/) [![Tests](https://github.com/mdelotavo/multitool/actions/workflows/tests.yml/badge.svg)](https://github.com/mdelotavo/multitool/actions/workflows/tests.yml) [![Downloads](https://pepy.tech/badge/multitool)](https://pepy.tech/project/multitool) [![License](https://img.shields.io/pypi/l/multitool)](https://opensource.org/licenses/MIT)
+
 Quickly prototype, distribute, and manage custom Python tools through a unified command-line interface.
 
 Requires Python 3.10 or newer. The CLI already uses Python 3.10 features
