@@ -371,8 +371,9 @@ flags. The default `hello` example simply includes the count in its result.
 
 ## Running tests
 
-CI tests Python 3.10 through 3.15. From the repository root in a virtual
-environment, run:
+CI tests Python 3.10 through 3.15 with both the versions pinned for PyPI
+installs and the latest compatible dependencies. To test the pinned versions
+in a virtual environment, run these commands from the repository root:
 
     python -m pip install -r requirements.txt
     python -m pytest
