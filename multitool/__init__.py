@@ -1,5 +1,5 @@
 APP = "multitool"
-__version__ = "0.13.0"
+__version__ = "0.13.1"
 description = "Quickly prototype, distribute, and manage custom Python tools through a unified command-line interface."
 long_description = description + " Load Click commands from local or Git-managed plugin repositories."
 

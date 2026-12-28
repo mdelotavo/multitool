@@ -1,4 +1,4 @@
-import importlib
+import importlib.util
 import inspect
 import json
 import logging
@@ -76,15 +76,19 @@ def load_plugins(init_file, commands):
             if not isinstance(obj, (click.Command, click.Group)):
                 continue
 
-            if name in commands:
-                existing = commands[name]
+            existing = commands.get(name)
+            conflict = name
+            if existing is None:
+                existing = next((cmd for cmd in commands.values() if cmd.name == obj.name), None)
+                conflict = obj.name
 
+            if existing is not None:
                 raise RuntimeError(
                   f"""
 Duplicate plugin command detected.
 
 Command:
-  {name}
+  {conflict}
 
 Existing plugin:
   {existing.callback.__module__}

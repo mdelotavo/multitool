@@ -66,6 +66,46 @@ class PluginTests(unittest.TestCase):
                 self.assertEqual(json.loads(result.output), {"ok": True})
                 get.assert_called_once_with(args[1], timeout=10)
 
+    def test_duplicate_click_name_preserves_first_command(self):
+        plugins = {}
+        for name in ("first", "second"):
+            folder = self.root / name
+            folder.mkdir()
+            (folder / "__init__.py").write_text(
+                f'import click\n__all__ = ["{name}"]\n@click.command("hello")\n'
+                f'def {name}():\n    click.echo("{name}")\n',
+                encoding="utf-8",
+            )
+
+        load_plugins(self.root / "first" / "__init__.py", plugins)
+        with self.assertRaisesRegex(RuntimeError, r"Command:\s+hello"):
+            load_plugins(self.root / "second" / "__init__.py", plugins)
+        self.assertEqual(list(plugins), ["first"])
+        self.assertEqual(self.runner.invoke(plugins["first"]).output, "first\n")
+
+    def test_duplicate_export_with_different_click_names_is_rejected(self):
+        plugins = {}
+        for name in ("first", "second"):
+            folder = self.root / name
+            folder.mkdir()
+            (folder / "__init__.py").write_text(
+                f'import click\n__all__ = ["shared"]\n@click.command("{name}")\ndef shared(): pass\n',
+                encoding="utf-8",
+            )
+
+        load_plugins(self.root / "first" / "__init__.py", plugins)
+        with self.assertRaisesRegex(RuntimeError, r"Command:\s+shared"):
+            load_plugins(self.root / "second" / "__init__.py", plugins)
+        self.assertEqual(plugins["shared"].name, "first")
+
+    def test_distinct_groups_can_share_subcommands(self):
+        plugins = {}
+        for name in ("first", "second"):
+            result = self.create(name, "--template", "minimal")
+            self.assertEqual(result.exit_code, 0, result.output)
+            load_plugins(self.root / name / "__init__.py", plugins)
+            self.assertEqual(self.runner.invoke(plugins[name], ["greet", "Ada"]).output, "Hello, Ada!\n")
+
     def test_unknown_template_creates_nothing(self):
         self.assertEqual(self.create("demo", "--template", "missing").exit_code, 2)
         self.assertFalse((self.root / "demo").exists())
