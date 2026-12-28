@@ -1,4 +1,5 @@
 import json
+import shlex
 import sys
 import unittest
 from pathlib import Path
@@ -112,8 +113,6 @@ class PluginTests(unittest.TestCase):
 
     @patch("requests.get")
     def test_printed_examples_run_through_click(self, get):
-        import shlex
-
         import click
 
         get.return_value.json.return_value = {}
@@ -166,3 +165,58 @@ class PluginTests(unittest.TestCase):
             result = lookup(document)
             self.assertEqual(result.exit_code, 2)
             self.assertIn("DOCUMENT", result.output)
+
+    def test_modern_guide(self):
+        result = self.create("my_tools", "--template", "modern")
+        self.assertEqual(result.exit_code, 0, result.output)
+        folder = self.root / "my_tools"
+        guide = (folder / "README.md").read_text(encoding="utf-8")
+        for minor in range(6, 16):
+            self.assertIn(f"Python 3.{minor}", guide)
+        plugins = {}
+        load_plugins(folder / "__init__.py", plugins)
+        command = plugins["my_tools"]
+        if sys.version_info < (3, 15):
+            result = self.runner.invoke(command, ["batch", "one"])
+            self.assertIn("requires Python 3.15", result.output)
+            return
+
+        expected = {
+            "progress": "3/4 (75.0%)",
+            "summary": "3 events, 2 services",
+            "logs": '{"api": {"error": 2}, "web": {"ok": 1}}',
+            "local-time": "2025-01-01 12:00 UTC",
+            "deltas": '{"b": 3, "c": -1}',
+            "validate": "2 valid documents",
+            "snapshot": "hello",
+            "defaults": '{"timeout": 10, "retries": 2}',
+            "route": "retry",
+            "config": "staging",
+            "batch": '[["a", "b"], ["c"]]',
+            "override": "staging -> production",
+            "html": "<h1>Tom &amp; Ana</h1>",
+            "labels": '["red", "blue", "green"]',
+            "lookup": "false",
+        }
+        self.assertEqual(set(command.commands), set(expected))
+        for line in guide.splitlines():
+            if line.startswith("multitool run my-tools "):
+                args = shlex.split(line)[3:]
+                result = self.runner.invoke(command, args)
+                self.assertEqual(result.exit_code, 0, result.exception)
+                self.assertEqual(result.output.strip(), expected.pop(args[0]))
+        self.assertFalse(expected)
+        for args, message in [
+            (["batch", "--strict", "a"], "incomplete"),
+            (["deltas", "a,b", "1"], "same length"),
+            (["validate", "bad"], "Invalid JSON"),
+            (["local-time", "No/SuchZone"], "Unknown time zone"),
+        ]:
+            result = self.runner.invoke(command, args)
+            self.assertNotEqual(result.exit_code, 0)
+            self.assertIn(message, result.output)
+        debug = self.runner.invoke(command, ["logs", "--debug", "api:error"])
+        self.assertIn("service='api'", debug.output)
+        self.assertEqual(self.runner.invoke(command, ["snapshot", "hi"]).output, "hi\n")
+        for args in (["batch", "--size", "0", "a"], ["config", "bad"], ["route", "999"]):
+            self.assertEqual(self.runner.invoke(command, args).exit_code, 2)

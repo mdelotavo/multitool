@@ -131,12 +131,30 @@ For a smaller command or a JSON API client, choose a template::
     multitool plugins new lookup --template api
     multitool run lookup fetch https://api.github.com/repos/python/cpython
 
-The ``modern`` template requires Python 3.15 or newer to run. Its
-``lookup`` command uses the built-in ``sentinel()`` to distinguish a missing
-key from a valid JSON value such as ``null`` or ``false``::
+The ``modern`` template is a hands-on tour of Python 3.6 through 3.15.
+It requires Python 3.15 or newer to run. All examples work offline::
 
     multitool plugins new settings --template modern
+    multitool run settings --help
+    multitool run settings progress 3 4
+    multitool run settings summary "api:ok web:ok api:error"
+    multitool run settings logs --debug svc-api.log:error api:error web:ok
+    multitool run settings local-time UTC
+    multitool run settings deltas a,b,c 4,7,6
+    multitool run settings route 503
+    multitool run settings validate '{}' '[]'
+    multitool run settings snapshot hello
+    multitool run settings defaults --timeout 10
+    multitool run settings config 'environment = "staging"'
+    multitool run settings batch a b c
+    multitool run settings override production
+    multitool run settings html "Tom & Ana"
+    multitool run settings labels red,blue blue,green
     multitool run settings lookup '{"enabled":false}' enabled
+
+Open the generated ``README.md`` for a guide to each feature and the
+corresponding Python release notes. The generated module includes reusable
+functions and classes for parsing settings, batching items and escaping HTML.
 
 You can generate the plugin on older supported versions. The default,
 minimal and API templates still run on Python 3.10 and newer.

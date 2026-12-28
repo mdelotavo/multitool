@@ -1,0 +1,358 @@
+"""Offline Python examples. Run this plugin with Python 3.15 or newer."""
+
+# Python 3.15 defers the import until first use. Running route 503 skips it.
+# Running validate '{}' resolves asyncio when the command calls asyncio.run().
+lazy import asyncio
+import json
+import tomllib
+from collections import Counter, defaultdict
+from copy import replace
+from datetime import datetime, timezone
+from dataclasses import dataclass
+from enum import StrEnum
+from functools import cached_property, lru_cache, wraps
+from html import escape
+from itertools import batched, pairwise
+from pathlib import Path
+from string.templatelib import Interpolation, Template
+from tempfile import TemporaryDirectory
+from typing import Self
+from uuid import uuid7
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import click
+
+
+# Click groups commands under the plugin name. For a plugin called demo,
+# prefix each example with "multitool run demo", e.g. multitool run demo progress 3 4.
+@click.group(name="PLUGIN_NAME")
+def plugin():
+    """Explore Python 3.6 through 3.15 with small, reusable examples."""
+
+
+# Python 3.6: format a fraction as a percentage inside an f-string.
+@plugin.command()
+@click.argument("done", type=click.IntRange(min=0))
+@click.argument("total", type=click.IntRange(min=1))
+def progress(done: int, total: int) -> None:
+    """Format a progress report."""
+    # For progress 3 4, the braces insert 3 and 4. The .1% format turns
+    # 0.75 into 75.0%, giving 3/4 (75.0%).
+    click.echo(f"{done}/{total} ({done / total:.1%})")
+
+
+# Python 3.7: dataclasses generate the constructor and representation.
+# EventLog(("api:ok", "web:ok")) stores both events. frozen=True prevents
+# reassigning log.events after construction.
+@dataclass(frozen=True)
+class EventLog:
+    events: tuple[str, ...]
+
+    # EventLog.parse("api:ok web:ok") splits the text and calls cls with a tuple.
+    # Self tells type checkers that a subclass like AuditLog returns an AuditLog.
+    @classmethod
+    def parse(cls, text: str) -> Self:  # Python 3.11: Self follows subclasses.
+        return cls(tuple(text.split()))
+
+    # The first log.services access builds the set. Later reads reuse it.
+    # For "api:ok web:ok api:error", the set comprehension keeps only "api" and "web".
+    @cached_property  # Python 3.8: compute once per instance.
+    def services(self) -> set[str]:
+        return {event.partition(":")[0] for event in self.events}
+
+
+@plugin.command()
+@click.argument("text")
+def summary(text: str) -> None:
+    """Count events and unique services in a space-separated log."""
+    log = EventLog.parse(text)
+    click.echo(f"{len(log.events)} events, {len(log.services)} services")
+
+
+# Repeated calls with "svc-API.log" reuse the result "api". At 128 entries,
+# adding another name evicts the least recently used entry.
+@lru_cache(maxsize=128)
+def service_name(name: str) -> str:
+    # Python 3.9: remove exact affixes, unlike strip().
+    # "svc-API.log" becomes "API.log", then "API", then "api".
+    return name.removeprefix("svc-").removesuffix(".log").lower()
+
+
+def events(lines: tuple[str, ...]):
+    for line in lines:
+        # Python 3.8: bind the cleaned input while checking for blank lines.
+        # For " api:ERROR ", := saves "api:ERROR" in text and tests it in one step.
+        # A whitespace-only line becomes an empty string, so the block is skipped.
+        if text := line.strip():
+            name, separator, level = text.partition(":")
+            if not separator or not name or not level:
+                raise click.BadParameter("Expected SERVICE:LEVEL")
+            # yield sends ("api", "error") to the caller and pauses until the next
+            # iteration. This avoids building a second list of parsed events.
+            yield service_name(name), level.lower()
+
+
+@plugin.command()
+@click.argument("lines", nargs=-1, required=True)
+@click.option("--debug", is_flag=True, help="Print parsed fields to stderr.")
+def logs(lines: tuple[str, ...], debug: bool) -> None:
+    """Count log levels per service."""
+    # defaultdict creates a Counter for each new service. Missing counts start
+    # at zero, so two api:error events produce {"api": {"error": 2}}.
+    counts = defaultdict(Counter)
+    for service, level in events(lines):
+        if debug:
+            # With --debug, the = prints each expression and its value to stderr,
+            # e.g. service='api' level='error'. Standard output stays valid JSON.
+            click.echo(f"{service=} {level=}", err=True)  # Python 3.8
+        counts[service][level] += 1
+    click.echo(json.dumps(counts))
+
+
+# Python 3.9: use the IANA time zone database for daylight saving rules.
+@plugin.command()
+@click.argument("zone")
+@click.option("--at", type=click.DateTime(), default="2025-01-01T12:00:00", show_default=True)
+def local_time(zone: str, at: datetime) -> None:
+    """Convert a UTC timestamp to a local time."""
+    try:
+        # With zone data installed, Europe/London converts 12:00 UTC to 12:00 GMT
+        # in January and 13:00 BST in July. UTC works without a time zone database.
+        target = timezone.utc if zone == "UTC" else ZoneInfo(zone)
+    except (ZoneInfoNotFoundError, ValueError) as error:
+        raise click.BadParameter("Unknown time zone or missing tzdata", param_hint="ZONE") from error
+    local = at.replace(tzinfo=timezone.utc).astimezone(target)
+    # Python 3.12: reuse the outer quote style inside an f-string.
+    # The default timestamp gives 2025-01-01 12:00 UTC. The expression inside
+    # braces can use "UTC" as a fallback even in a double-quoted f-string.
+    click.echo(f"{local:%Y-%m-%d %H:%M} {local.tzname() or "UTC"}")
+
+
+# Python 3.10: strict zip rejects missing samples instead of dropping them.
+@plugin.command()
+@click.argument("names")
+@click.argument("values")
+def deltas(names: str, values: str) -> None:
+    """Compare consecutive readings in two comma-separated lists."""
+    # For deltas a,b,c 4,7,6, map converts each value to an integer on demand.
+    # zip pairs ("a", 4), ("b", 7), ("c", 6). Missing the 6 raises ValueError.
+    readings = map(click.INT, values.split(","))
+    pairs = zip(names.split(","), readings, strict=True)
+    try:
+        # Python 3.10 pairwise visits overlapping pairs, first a/b then b/c.
+        # The dictionary comprehension records each difference under the later name,
+        # giving {"b": 3, "c": -1}. The underscore ignores the earlier name.
+        changes = {name: current - previous for (_, previous), (name, current) in pairwise(pairs)}
+    except ValueError as error:
+        raise click.UsageError("Both lists must have the same length.") from error
+    click.echo(json.dumps(changes))
+
+
+# Python 3.10: match multiple cases and use guards for ranges.
+@plugin.command()
+@click.argument("status", type=click.IntRange(100, 599))
+def route(status: int) -> None:
+    """Suggest how to handle an HTTP status for a read-only request."""
+    # The first matching case wins. The | alternatives send 503 to "retry".
+    # The guard accepts 204 as "success". The wildcard _ catches 404.
+    match status:
+        case 429 | 502 | 503 | 504:
+            action = "retry"
+        case 401 | 403:
+            action = "check credentials"
+        case code if 200 <= code < 300:
+            action = "success"
+        case _:
+            action = "inspect response"
+    click.echo(action)
+
+
+# Python 3.11: parse TOML and validate settings with a string enum.
+class Environment(StrEnum):
+    STAGING = "staging"
+    PRODUCTION = "production"
+
+
+@plugin.command()
+@click.argument("document")
+def config(document: str) -> None:
+    """Read the environment from a TOML snippet."""
+    try:
+        # TOML input 'environment = "production"' becomes {"environment": "production"}.
+        # StrEnum validates the value and prints production. A typo like prod raises ValueError.
+        settings = tomllib.loads(document)
+        environment = Environment(settings.get("environment", "staging"))
+    except ValueError as error:
+        raise click.BadParameter(str(error), param_hint="DOCUMENT") from error
+    click.echo(environment)
+
+
+# Python 3.11: TaskGroup waits for related tasks and groups failures.
+async def validate_documents(documents: tuple[str, ...]) -> None:
+    try:
+        # For validate '{}' '[]', schedule two parses. Python 3.9 to_thread runs
+        # each blocking call in a worker thread. Leaving the block waits for both.
+        async with asyncio.TaskGroup() as group:
+            for document in documents:
+                group.create_task(asyncio.to_thread(json.loads, document))
+    # If a parse fails, TaskGroup cancels unfinished tasks and groups failures.
+    # except* selects JSON errors from the group. For validate bad the message
+    # starts with "Invalid JSON". Unrelated errors still propagate.
+    except* json.JSONDecodeError as errors:
+        messages = ", ".join(error.msg for error in errors.exceptions)
+        raise click.ClickException(f"Invalid JSON: {messages}") from errors
+
+
+@plugin.command()
+@click.argument("documents", nargs=-1, required=True)
+def validate(documents: tuple[str, ...]) -> None:
+    """Check multiple JSON documents concurrently."""
+    asyncio.run(validate_documents(documents))
+    click.echo(f"{len(documents)} valid documents")
+
+
+# Python 3.12: the type parameter preserves the input item type.
+# Batch[str] means a tuple of strings such as ("a", "b"). For integer inputs,
+# type checkers infer Batch[int] instead. Annotations do not convert values.
+type Batch[T] = tuple[T, ...]
+
+
+def chunks[T](items: tuple[T, ...], size: int, strict: bool) -> list[Batch[T]]:
+    # Python 3.12 batched groups ("a", "b", "c") by size 2 into [("a", "b"), ("c",)].
+    # Python 3.13 strict=True rejects the final one-item group with ValueError.
+    return list(batched(items, size, strict=strict))
+
+
+@plugin.command()
+@click.argument("items", nargs=-1, required=True)
+@click.option("--size", type=click.IntRange(min=1), default=2, show_default=True)
+@click.option("--strict", is_flag=True, help="Require a full final batch.")
+def batch(items: tuple[str, ...], size: int, strict: bool) -> None:
+    """Group items for an API that limits request size."""
+    try:
+        click.echo(json.dumps(chunks(items, size, strict)))
+    except ValueError as error:
+        raise click.UsageError("The last batch is incomplete.") from error
+
+
+# Python 3.10: slots and union types keep this settings object small and explicit.
+# Slots reserve space for the declared fields and omit the instance dictionary.
+# The str | None annotation allows Settings(region="eu") or Settings(region=None).
+@dataclass(frozen=True, slots=True)
+class Settings:
+    environment: Environment = Environment.STAGING
+    region: str | None = None
+
+
+@plugin.command()
+@click.argument("environment", type=click.Choice([item.value for item in Environment]))
+def override(environment: str) -> None:
+    """Preview a settings change without modifying the defaults."""
+    defaults = Settings()
+    # Python 3.13: copy.replace also works with named tuples.
+    # override production copies the settings with a new environment. The original
+    # stays in staging, and both objects keep the same region.
+    updated = replace(defaults, environment=Environment(environment))
+    click.echo(f"{defaults.environment} -> {updated.environment}")
+
+
+def handle_file_errors(function):
+    """Keep command metadata while converting filesystem errors to CLI errors."""
+    # The decorator handles errors such as a denied file write in one place.
+    # wraps preserves the name snapshot and its help text for Click.
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except OSError as error:
+            raise click.ClickException(str(error)) from error
+
+    return wrapped
+
+
+@plugin.command()
+@click.argument("text")
+@handle_file_errors
+def snapshot(text: str) -> None:
+    """Copy and read a temporary snapshot, then clean up both files."""
+    # snapshot hello writes "hello" to notes.txt. The context manager removes
+    # the directory and both files on exit, including when an exception occurs.
+    with TemporaryDirectory() as directory:
+        source = Path(directory) / "notes.txt"
+        source.write_text(text, encoding="utf-8")
+        # Python 3.14: time-ordered IDs and filesystem copies with pathlib.
+        # uuid7 embeds a timestamp in a unique filename. Path.copy returns the new
+        # path, so reading <uuid>.txt gives "hello" while notes.txt stays intact.
+        backup = source.copy(source.with_name(f"{uuid7()}.txt"))
+        click.echo(backup.read_text(encoding="utf-8"))
+
+
+# Python 3.14: t-strings keep literal markup separate from user input.
+def render_html(template: Template) -> str:
+    # For html "Tom & Ana", the t-string keeps <h1> and </h1> as literals.
+    # The generator escapes only the Interpolation value, then join assembles
+    # <h1>Tom &amp; Ana</h1>. This renderer is for HTML text content.
+    return "".join(
+        escape(str(part.value)) if isinstance(part, Interpolation) else part
+        for part in template
+    )
+
+
+@plugin.command()
+@click.argument("title")
+def html(title: str) -> None:
+    """Escape a title for an HTML heading."""
+    click.echo(render_html(t"<h1>{title}</h1>"))
+
+
+# Python 3.15: prevent accidental edits to shared settings.
+# DEFAULTS["timeout"] = 10 would raise TypeError. A frozendict protects its
+# keys and bindings, but mutable objects stored inside can still change.
+DEFAULTS = frozendict(timeout=30, retries=2)
+
+
+@plugin.command()
+@click.option("--timeout", type=click.IntRange(min=1), default=DEFAULTS["timeout"])
+def defaults(timeout: int) -> None:
+    """Merge a timeout override into a fresh settings dictionary."""
+    # Python 3.9 dictionary union takes the right-hand value for duplicate keys.
+    # --timeout 10 produces {"timeout": 10, "retries": 2} and leaves DEFAULTS at 30.
+    settings = dict(DEFAULTS) | {"timeout": timeout}
+    click.echo(json.dumps(settings))
+
+
+# Python 3.15: unpack each group, then remove duplicates in input order.
+@plugin.command()
+@click.argument("groups", nargs=-1, required=True)
+def labels(groups: tuple[str, ...]) -> None:
+    """Merge comma-separated labels."""
+    # For labels red,blue blue,green, * expands each split list into one list
+    # ["red", "blue", "blue", "green"] instead of two nested lists.
+    values = [*group.split(",") for group in groups]
+    # The generator skips blanks and trims spaces. Dictionary keys preserve first
+    # appearance, so removing duplicates gives ["red", "blue", "green"].
+    unique = dict.fromkeys(value.strip() for value in values if value.strip())
+    click.echo(json.dumps(list(unique)))
+
+
+# Python 3.15: sentinel distinguishes a missing key from JSON null.
+@plugin.command()
+@click.argument("document")
+@click.argument("key")
+def lookup(document: str, key: str) -> None:
+    """Read a key from a JSON object (Python 3.15+)."""
+    try:
+        data = json.loads(document)
+    except json.JSONDecodeError as error:
+        raise click.BadParameter(error.msg, param_hint="DOCUMENT") from error
+    if not isinstance(data, dict):
+        raise click.BadParameter("Expected a JSON object.", param_hint="DOCUMENT")
+
+    # For {"key": null}, get returns None and the command prints null. For {},
+    # get returns the unique marker. Checking identity with is also preserves
+    # valid values such as false, 0 and an empty string.
+    missing = sentinel("missing")
+    value = data.get(key, missing)
+    if value is missing:
+        raise click.ClickException(f"Key {key!r} not found.")
+    click.echo(json.dumps(value))

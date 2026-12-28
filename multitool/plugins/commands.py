@@ -502,7 +502,7 @@ def prune(silent, verbose):
   type=click.Choice(list(TEMPLATES)),
   default="default",
   show_default=True,
-  help="Choose a plugin template. Modern provides JSON lookup and requires Python 3.15+."
+  help="Choose a plugin template. Modern demonstrates Python 3.6 through 3.15 and requires 3.15+."
 )
 def new(silent, verbose, name, requires_format, template="default"):
     init()
@@ -519,7 +519,7 @@ def new(silent, verbose, name, requires_format, template="default"):
 
     module, example = create_plugin(root, name, template, requires_format)
     if template == "modern":
-        console.echo("The modern plugin requires Python 3.15 or newer.")
+        console.echo("The modern plugin requires Python 3.15 or newer. See README.md for all examples.")
 
     console.echo(
       f"""\

@@ -1,5 +1,6 @@
 import json
 import uuid
+from pathlib import Path
 
 from multitool import APP
 
@@ -110,35 +111,39 @@ def fetch(url):
         raise click.ClickException(str(error)) from error
 '''
 
-MODERN = '''@plugin.command()
-@click.argument("document")
-@click.argument("key")
-def lookup(document: str, key: str) -> None:
-    """Read a key from a JSON object (Python 3.15+)."""
-    import json
-    import sys
+MODERN_EXAMPLES = [
+  ("3.6", "Format percentages with f-strings.", "progress 3 4"),
+  ("3.7", "Model events with a dataclass, cached_property (3.8) and Self (3.11).", 'summary "api:ok web:ok api:error"'),
+  ("3.8", "Use the walrus operator in a generator. Try --debug for debug f-strings.", "logs svc-api.log:error api:error web:ok"),
+  ("3.9", "Convert UTC timestamps with zoneinfo. Try Europe/London if tzdata is installed.", "local-time UTC"),
+  ("3.10", "Compare consecutive readings with pairwise and strict zip.", "deltas a,b,c 4,7,6"),
+  ("3.10", "Match HTTP status codes with patterns and guards.", "route 503"),
+  ("3.11", "Parse TOML and validate a setting with StrEnum.", 'config \'environment = "staging"\''),
+  ("3.11", "Handle concurrent failures with TaskGroup and except*.", """validate '{}' '[]'"""),
+  ("3.12", "Use generic types and itertools.batched to group requests. Try --strict (3.13).", "batch a b c"),
+  ("3.13", "Use copy.replace on a frozen, slotted dataclass.", "override production"),
+  ("3.14", "Escape user input in an HTML t-string.", 'html "Tom & Ana"'),
+  ("3.14", "Copy a temporary snapshot with Path.copy and uuid7.", "snapshot hello"),
+  ("3.15", "Merge settings (3.9) without changing a frozendict.", "defaults --timeout 10"),
+  ("3.15", "Unpack groups in a comprehension.", "labels red,blue blue,green"),
+  ("3.15", "Distinguish an absent key from false or null with sentinel.", '''lookup '{"enabled":false}' enabled'''),
+]
 
-    if sys.version_info < (3, 15):
-        raise click.ClickException("This plugin requires Python 3.15 or newer.")
 
-    try:
-        data = json.loads(document)
-    except json.JSONDecodeError as error:
-        raise click.BadParameter(error.msg, param_hint="DOCUMENT") from error
-    if not isinstance(data, dict):
-        raise click.BadParameter("Expected a JSON object.", param_hint="DOCUMENT")
+def modern_guide(name):
+    sections = [f"# {name}", "Requires Python 3.15 or newer. Follow the links for release notes. Run each command with --help for options."]
+    for version, description, example in MODERN_EXAMPLES:
+        url = f"https://docs.python.org/{version}/whatsnew/{version}.html"
+        sections.append(
+          f"## [Python {version}]({url})\n\n{description}\n\n"
+          f"```bash\n{APP} run {name.replace('_', '-')} {example}\n```"
+        )
+    return "\n\n".join(sections) + "\n"
 
-    # A JSON null is a valid value, distinct from an absent key.
-    missing = sentinel("missing")
-    value = data.get(key, missing)
-    if value is missing:
-        raise click.ClickException(f"Key {key!r} not found.")
-    click.echo(json.dumps(value))
-'''
 
 TEMPLATES = {
   "default": (DEFAULT, 'hello "Hello, World!" --format json', []),
-  "modern": (MODERN, """lookup '{"enabled":false}' enabled""", []),
+  "modern": (None, MODERN_EXAMPLES[-1][2], []),
   "minimal": (MINIMAL, "greet Ada", []),
   "api": (API, "fetch https://api.github.com/repos/python/cpython", ["requests>=2.32.5"]),
 }
@@ -157,7 +162,26 @@ def create_plugin(root, name, template, requires_format):
     }
     if template == "modern":
         info["Requires-Python"] = ">=3.15"
-    source = f'''import click
+        template_path = Path(__file__).with_name("modern.py.tmpl")
+        source = template_path.read_text(encoding="utf-8").replace("PLUGIN_NAME", name.replace("_", "-"))
+        # Older interpreters must never parse the newer syntax during plugin discovery.
+        init = f'''import sys
+
+plugins = ["{name}"]
+__all__ = plugins
+
+if sys.version_info >= (3, 15):
+    from .{module} import plugin as {name}
+else:
+    import click
+
+    @click.command(name="{name.replace('_', '-')}", context_settings=dict(allow_extra_args=True, ignore_unknown_options=True))
+    def {name}():
+        """Requires Python 3.15 or newer."""
+        raise click.ClickException("This plugin requires Python 3.15 or newer.")
+'''
+    else:
+        source = f'''import click
 
 
 @click.group(name="{name.replace('_', '-')}")
@@ -167,7 +191,7 @@ def plugin():
 
 
 {commands}'''
-    init = f'''plugins = ["{name}"]
+        init = f'''plugins = ["{name}"]
 __all__ = plugins
 
 from .{module} import plugin as {name}
@@ -176,9 +200,7 @@ from .{module} import plugin as {name}
     (root / "__init__.py").write_text(init, encoding="utf-8")
     (root / f"{module}.py").write_text(source, encoding="utf-8")
     (root / f"{APP}-info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
-    readme = ""
-    if template == "modern":
-        readme = f"# {name}\n\nRequires Python 3.15 or newer.\n\n    {APP} run {name.replace('_', '-')} {example}\n"
+    readme = modern_guide(name) if template == "modern" else ""
     (root / "README.md").write_text(readme, encoding="utf-8")
     (root / "LICENSE").touch()
     return module, example
