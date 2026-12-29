@@ -47,11 +47,71 @@ class BootstrapTests(unittest.TestCase):
     def test_minimal(self):
         result = self.create("--template", "minimal")
         self.assertEqual(result.exit_code, 0, result.exception)
-        self.assertIn("python -m demo_tool greet Ada", result.output)
-        self.assertIn("Hello, Ada!", self.run_project("greet", "Ada"))
+        self.assertIn("python -m demo_tool run --help", result.output)
+        self.assertIn("TODO", self.run_project("run", "--help"))
+        self.assertNotIn("greet", self.run_project("--help"))
+        self.assertFalse((self.root / "tests").exists())
         self.assertNotIn("requests", (self.root / "pyproject.toml").read_text())
         self.assertFalse((self.root / "demo_tool/request.py").exists())
         self.assertNotIn("api-get", self.run_project("--help"))
+
+    def test_custom_stubs(self):
+        result = self.create("--minimal", "-c", "build", "--subcommand", "dry-run")
+        self.assertEqual(result.exit_code, 0, result.exception)
+        for cmd in ("build", "dry-run"):
+            self.assertIn("TODO", self.run_project(cmd, "--help"))
+        self.assertNotIn("  run ", self.run_project("--help"))
+        self.assertFalse((self.root / "tests").exists())
+
+    def test_split_preview_matches_files(self):
+        parent = self.parent
+        for template in ("default", "api", "minimal"):
+            with self.subTest(template=template):
+                self.parent = parent / template
+                self.root = self.parent / "demo_tool"
+                args = ("--template", template, "--split-commands", "-c", "dry-run", "-c", "build")
+                preview = self.create(*args, "--dry-run")
+                self.assertEqual(preview.exit_code, 0, preview.exception)
+                self.assertFalse(self.parent.exists())
+                created = self.create(*args)
+                self.assertEqual(created.exit_code, 0, created.exception)
+                files = {p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()}
+                self.assertEqual(files, {line.strip() for line in preview.output.splitlines()[1:]})
+                self.assertIn(".venv/", (self.root / ".gitignore").read_text())
+                self.assertIn("demo_tool/submodule/cmd_dry_run.py", files)
+                self.assertIn("demo_tool/submodule/cmd_build.py", files)
+                self.assertIn("TODO", self.run_project("dry-run", "--help"))
+                if template == "default":
+                    self.assertIn("Hello, Ada!", self.run_project("greet", "Ada"))
+                if template != "minimal":
+                    self.assertIn("demo_tool/submodule/cmd_api_get.py", files)
+                    self.assert_generated_tests(template)
+
+    def assert_generated_tests(self, template):
+        command = "python -m unittest discover -s tests -v"
+        self.assertIn(command, (self.root / "README.md").read_text())
+        tests = subprocess.run([sys.executable, *command.split()[1:]], cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(tests.returncode, 0, tests.stderr)
+        self.assertIn("test_api_get", tests.stderr)
+        if template == "default":
+            self.assertIn("test_greet", tests.stderr)
+
+    def test_generated_tests(self):
+        for template in ("default", "api"):
+            with self.subTest(template=template):
+                self.parent = self.parent / template
+                self.root = self.parent / "demo_tool"
+                result = self.create("--template", template, "-c", "build")
+                self.assertEqual(result.exit_code, 0, result.exception)
+                self.assertIn("TODO", self.run_project("build", "--help"))
+                self.assertIn("python -m unittest discover -s tests -v", result.output)
+                self.assert_generated_tests(template)
+
+    def test_invalid_commands(self):
+        for options in (("-c", "bad name"), ("-c", "hello"), ("-c", "a", "-c", "a"), ("--minimal", "--template", "api")):
+            with self.subTest(options=options):
+                self.assertEqual(self.create(*options).exit_code, 2)
+                self.assertFalse(self.parent.exists())
 
     def test_api(self):
         result = self.create("--template", "api")

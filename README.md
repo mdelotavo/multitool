@@ -74,16 +74,39 @@ for requests, files and console output:
     cd my_tool
     python -m pip install -e .
     python -m my_tool hello
+    python -m unittest discover -s tests -v
 
-For a smaller project, select a template. These examples create separate
-projects under `projects/`:
+The default and `api` templates include offline tests in `tests/test_cli.py`.
+The default shows how to test a greeting, a missing argument and a mocked
+API call. The API template includes the mocked request test.
 
-    multitool bootstrap welcome projects --template minimal
+Repeat `--subcommand` (or `-c`) to add stubs alongside the examples.
+Use lowercase letters, digits and hyphens, starting with a letter.
+Use `--minimal` (or `--template minimal`) for a Click-only project without
+examples or tests. It creates a `run` stub if no commands are specified.
+Edit `NAME/submodule/commands.py` to implement the stubs.
+
+    multitool bootstrap release_tool --subcommand build --subcommand publish
+    multitool bootstrap deploy_tool --minimal -c plan -c dry-run
     multitool bootstrap lookup projects --template api
 
-The minimal template uses only Click and provides `greet Ada`. The API
-template adds Requests and provides `api-get`, `api-post` and
-`rest-examples`. Each project includes a README with its own run commands.
+Preview the project with `--dry-run`. It lists paths relative to the new
+project directory without creating files or directories. Remove that flag
+to write the project:
+
+    multitool bootstrap deploy_tool --minimal --split-commands -c plan -c apply --dry-run
+    multitool bootstrap deploy_tool --minimal --split-commands -c plan -c apply
+    cd deploy_tool
+    python -m pip install -e .
+    python -m deploy_tool plan --help
+
+With `--split-commands`, each command gets a module, including any built-in
+examples. Edit `deploy_tool/submodule/cmd_plan.py` and
+`deploy_tool/submodule/cmd_apply.py` in this project. Register new modules
+in `deploy_tool/submodule/commands.py` using `cli.add_command(...)`.
+
+Every template includes a `.gitignore` for virtual environments, Python
+caches, build output, test artifacts and `.env`.
 
 ## Managing plugins
 

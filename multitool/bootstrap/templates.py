@@ -19,6 +19,7 @@ dependencies = [
 
 [tool.setuptools.packages.find]
 where = ["."]
+namespaces = false
 '''
 
 INIT = '''"""{app} package."""
@@ -70,12 +71,12 @@ GREET = '''@cli.command()
 @click.argument("name")
 def greet(name: str) -> None:
     """Greet NAME."""
-    click.echo(f"Hello, {name}!")
+    click.echo(greeting(name))
 
 
 '''
 
-API_COMMANDS = '''@cli.command()
+API_GET = '''@cli.command()
 @click.option(
     "--insecure",
     is_flag=True,
@@ -95,7 +96,9 @@ def api_get(insecure: bool) -> None:
         raise click.ClickException(str(exc)) from exc
 
 
-@cli.command()
+'''
+
+API_POST = '''@cli.command()
 @click.option(
     "--insecure",
     is_flag=True,
@@ -123,7 +126,9 @@ def api_post(insecure: bool) -> None:
         raise click.ClickException(str(exc)) from exc
 
 
-@cli.command()
+'''
+
+REST_EXAMPLES = '''@cli.command()
 def rest_examples() -> None:
     """Show REST API usage examples."""
 
@@ -296,6 +301,11 @@ UTILS = '''"""General-purpose utility functions."""
 
 from pathlib import Path
 from typing import Iterable
+
+
+def greeting(name: str) -> str:
+    """Build a greeting independently of the CLI."""
+    return f"Hello, {name.strip()}!"
 
 
 def ensure_directory(path: Path) -> Path:
@@ -564,34 +574,120 @@ def get_json(
 API_EXAMPLES = ("api-get", "api-post", "rest-examples")
 TEMPLATES = {
   "default": ("hello", "greet Ada", *API_EXAMPLES),
-  "minimal": ("greet Ada",),
+  "minimal": (),
   "api": API_EXAMPLES,
 }
 
 
-def create_project(root, name, template):
-    """Create a new package and return the commands shown in its README."""
-    examples = "\n".join(f"python -m {name} {example}" for example in TEMPLATES[template])
+STUB = '''@cli.command("{command}")
+def cmd_{function}() -> None:
+    """TODO: Implement {command}."""
+    raise click.ClickException("{command} is not implemented yet.")
+
+
+'''
+
+TESTS = r'''import unittest
+from unittest.mock import patch
+
+from click.testing import CliRunner
+
+from {app}.submodule.commands import cli
+
+
+class CommandTests(unittest.TestCase):
+    def setUp(self):
+        self.runner = CliRunner()
+
+    @patch("{app}.submodule.commands.get_json")
+    def test_api_get(self, get_json):
+        # Replace the function where the command looks it up to avoid a live request.
+        get_json.return_value = {"id": 1}
+        result = self.runner.invoke(cli, ["api-get"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(result.output, "{'id': 1}\n")
+        get_json.assert_called_once_with(
+            "https://jsonplaceholder.typicode.com/todos/1", verify_ssl=True
+        )
+'''
+
+GREET_TESTS = r'''
+    def test_greeting_trims_spaces(self):
+        from {app}.utils import greeting
+
+        self.assertEqual(greeting("  Ada  "), "Hello, Ada!")
+
+    def test_greet(self):
+        result = self.runner.invoke(cli, ["greet", "Ada"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(result.output, "Hello, Ada!\n")
+
+    def test_missing_name(self):
+        result = self.runner.invoke(cli, ["greet"])
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("Missing argument", result.output)
+'''
+
+RUN_TESTS = "python -m unittest discover -s tests -v"
+
+
+GITIGNORE = '''__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+.pytest_cache/
+.env
+'''
+
+
+def create_project(root, name, template, subcommands=(), *, split_commands=False, dry_run=False):
+    """Render the project once for both the file preview and actual generation."""
+    if template == "minimal" and not subcommands:
+        subcommands = ("run",)
+    usage = [*TEMPLATES[template], *(f"{cmd} --help" for cmd in subcommands)]
+    examples = "\n".join(f"python -m {name} {example}" for example in usage)
     files = {
       "__init__.py": INIT,
       "__main__.py": MAIN,
       "submodule/__init__.py": SUBMODULE,
     }
-    imports = extra = greetings = ""
-    commands = []
+    extra = greetings = ""
+    commands = {}
     if template == "default":
         files.update({"console.py": CONSOLE, "utils.py": UTILS})
-        commands.append(HELLO)
+        commands["hello"] = (HELLO, "")
+        commands["greet"] = (GREET, "from ..utils import greeting\n")
         greetings = "{app} hello\n{app} greet Matthew\n"
-    if template != "api":
-        commands.append(GREET)
     if template != "minimal":
         files.update({"exceptions.py": EXCEPTIONS, "request.py": REQUEST})
-        imports = "from ..exceptions import RequestError\nfrom ..request import get_json, post\n"
         extra = '    "requests>=2.31",\n'
-        commands.append(API_COMMANDS.replace("{greetings}", greetings))
+        errors = "from ..exceptions import RequestError\n"
+        commands["api_get"] = (API_GET, errors + "from ..request import get_json\n")
+        commands["api_post"] = (API_POST, errors + "from ..request import post\n")
+        commands["rest_examples"] = (REST_EXAMPLES.replace("{greetings}", greetings), "")
 
-    files["submodule/commands.py"] = CLI.replace("{imports}", imports) + "".join(commands).rstrip() + "\n"
+    for cmd in subcommands:
+        function = cmd.replace("-", "_")
+        commands[f"cmd_{function}"] = (STUB.format(command=cmd, function=function), "")
+
+    if split_commands:
+        imports = body = ""
+        for function, (source, dependencies) in commands.items():
+            module = function if function.startswith("cmd_") else f"cmd_{function}"
+            standalone = source.replace("@cli.command(", "@click.command(")
+            files[f"submodule/{module}.py"] = f"import click\n\n{dependencies}\n{standalone.rstrip()}\n"
+            imports += f"from .{module} import {function}\n"
+            body += f"cli.add_command({function})\n"
+    else:
+        imports = "".join(dict.fromkeys(line for _, deps in commands.values() for line in deps.splitlines(True)))
+        body = "\n\n\n".join(source.rstrip() for source, _ in commands.values())
+    files["submodule/commands.py"] = CLI.replace("{imports}", imports) + body.rstrip() + "\n"
+    output = {f"{name}/{path}": source.replace("{app}", name) for path, source in files.items()}
     project = PROJECT.replace("{extra}", extra).replace("{app}", name)
     readme = f"""# {name}
 
@@ -604,11 +700,48 @@ python -m {name} --help
 ```
 """
 
+    readme += f"""
+## Editing commands
+
+The CLI group lives in `{name}/submodule/commands.py`.
+"""
+    if split_commands:
+        readme += f"""Edit each command in `{name}/submodule/cmd_*.py`. Hyphens become underscores
+in filenames. To add a command, define it with `@click.command()` in a new
+module, import it in `commands.py` and register it with `cli.add_command(...)`.
+"""
+    else:
+        readme += "Add functions decorated with `@cli.command()` in that file.\n"
+    readme += "\nThe included `.gitignore` excludes virtual environments, caches, builds and `.env`.\n"
+    if template != "minimal":
+        tests = TESTS + (GREET_TESTS if template == "default" else "")
+        if split_commands:
+            tests = tests.replace("submodule.commands.get_json", "submodule.cmd_api_get.get_json")
+        output["tests/test_cli.py"] = tests.replace("{app}", name)
+        examples += f"\n{RUN_TESTS}"
+        readme += f"""
+## Testing
+
+Run the tests from this directory with Python's built-in unittest runner.
+
+```sh
+{RUN_TESTS}
+```
+
+Add a `test_*` method to `CommandTests` in `tests/test_cli.py`. Pass the command
+and its arguments as a list to `self.runner.invoke(cli, [...])`, then check
+`result.exit_code` and `result.output`. The API test mocks the HTTP helper
+so the suite works offline.
+"""
+    output.update({"pyproject.toml": project, "README.md": readme, ".gitignore": GITIGNORE})
+    if dry_run:
+        if root.exists():
+            raise FileExistsError(root)
+        return "\n".join(sorted(output))
+
     root.mkdir(parents=True)
-    (root / "pyproject.toml").write_text(project, encoding="utf-8")
-    (root / "README.md").write_text(readme, encoding="utf-8")
-    for relative, source in files.items():
-        path = root / name / relative
+    for relative, source in output.items():
+        path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(source.replace("{app}", name), encoding="utf-8")
+        path.write_text(source, encoding="utf-8")
     return examples
