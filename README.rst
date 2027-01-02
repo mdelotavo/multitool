@@ -220,6 +220,18 @@ plugins directory to use it locally.
 Configuring
 ^^^^^^^^^^^
 
+.. warning::
+
+   Multitool is intended for personal use. We recommend using only plugins
+   that you or your team develop.
+
+   **Only install or update plugins from sources you trust.** Multitool
+   imports installed plugins at startup, so their Python code can run even
+   when you only request help. That code can access files and credentials
+   available to your account. Before adding a source or running
+   ``multitool plugins update``, review the repository, recent changes and
+   declared dependencies. Updates can install dependencies automatically.
+
 Add a plugin repository with::
 
     multitool plugins add https://github.com/mdelotavo/multitool-plugins.git
@@ -299,7 +311,7 @@ multitool plugins update is run. For example::
 
   {
     "Homepage": "",
-    "Requires": "click>=8.1.3 click-aliases>=1.0.1 click-option-group>=0.5.5 GitPython>=3.1.30",
+    "Requires": "click>=8.5.1 click-aliases>=1.0.7 click-option-group>=0.5.10 GitPython>=3.2.1",
     "Maintainer": "",
     "Description-en": ""
   }
@@ -315,11 +327,11 @@ the remaining packages manually. For example::
 
     Checking Python package dependencies
     ------------------------------------
-    Checked GitPython (GitPython>=3.1.30)... 3.1.50 installed
+    Checked GitPython (GitPython>=3.2.1)... 3.2.1 installed
     Installing asdfasdfasdf... Failed
-    Checked click-aliases (click-aliases>=1.0.1)... 1.0.1 installed
-    Checked click-option-group (click-option-group>=0.5.5)... 0.5.5 installed
-    Checked click (click>=8.1.3)... 8.1.8 installed
+    Checked click-aliases (click-aliases>=1.0.7)... 1.0.7 installed
+    Checked click-option-group (click-option-group>=0.5.10)... 0.5.10 installed
+    Checked click (click>=8.5.1)... 8.5.1 installed
     Installing qwerqwerqwer>=8.1.3... Failed
     Checked tabulate (tabulate)... 0.9.0 installed
 

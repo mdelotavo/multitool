@@ -69,7 +69,9 @@ class PluginTests(unittest.TestCase):
             folder = self.root / name
             load_plugins(folder / "__init__.py", plugins)
             info = json.loads((folder / "multitool-info.json").read_text())
-            self.assertEqual("requests" in info["Requires"], template == "api")
+            for requirement in ("click>=8.5.1", "click-aliases>=1.0.7", "click-option-group>=0.5.10", "GitPython>=3.2.1"):
+                self.assertIn(requirement, info["Requires"])
+            self.assertEqual("requests>=2.34.2" in info["Requires"], template == "api")
             command = plugins[name]
             result = self.runner.invoke(command, args)
             self.assertEqual(result.exit_code, 0, result.exception)

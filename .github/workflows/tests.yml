@@ -1,5 +1,9 @@
 name: Tests
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
 
 permissions:
   contents: read
@@ -23,6 +27,17 @@ jobs:
         run: python -m pip install --upgrade --upgrade-strategy eager -e ".[test]"
       - run: python -m pip check
       - run: bash tools/runtests.sh
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install pip-audit
+      - name: Audit declared minimums and frozen dependencies
+        run: python tools/audit_requirements.py
 
   build:
     runs-on: ubuntu-latest

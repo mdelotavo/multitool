@@ -117,7 +117,9 @@ class BootstrapTests(unittest.TestCase):
         result = self.create("--template", "api")
         self.assertEqual(result.exit_code, 0, result.exception)
         self.assertIn("python -m demo_tool api-get", result.output)
-        self.assertIn("requests", (self.root / "pyproject.toml").read_text())
+        metadata = (self.root / "pyproject.toml").read_text()
+        for requirement in ("setuptools>=84.2.1", "click>=8.5.1", "requests>=2.34.2"):
+            self.assertIn(requirement, metadata)
         self.assertIn("--insecure", self.run_project("api-get", "--help"))
         self.assertNotIn("greet", self.run_project("rest-examples"))
         self.assertNotIn("hello", self.run_project("--help"))

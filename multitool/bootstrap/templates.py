@@ -1,7 +1,7 @@
 """Standalone Click project templates for multitool bootstrap."""
 
 PROJECT = '''[build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -11,7 +11,7 @@ description = "A Python package."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "click>=8.1",
+    "click>=8.5.1",
 {extra}]
 
 [project.scripts]
@@ -665,7 +665,7 @@ def create_project(root, name, template, subcommands=(), *, split_commands=False
         greetings = "{app} hello\n{app} greet Matthew\n"
     if template != "minimal":
         files.update({"exceptions.py": EXCEPTIONS, "request.py": REQUEST})
-        extra = '    "requests>=2.31",\n'
+        extra = '    "requests>=2.34.2",\n'
         errors = "from ..exceptions import RequestError\n"
         commands["api_get"] = (API_GET, errors + "from ..request import get_json\n")
         commands["api_post"] = (API_POST, errors + "from ..request import post\n")
