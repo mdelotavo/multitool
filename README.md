@@ -207,8 +207,8 @@ plugins directory to use it locally.
 
 ### Configuring
 
-> Multitool is intended for personal use. We recommend using only plugins
-> that you or your team develop.
+> Multitool is intended for personal use. It is recommended
+> that you use only plugins that you or your team develop.
 >
 > **Only install or update plugins from sources you trust.** Multitool
 > imports installed plugins at startup, so their Python code can run even
